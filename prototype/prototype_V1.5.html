@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Workload Time v2.0 - Desktop App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Playfair+Display:ital,wght@0,700;1,700&display=swap');
+        
+        :root {
+            --bg-warm: #F4F2EE;
+            --sidebar: #FFFFFF;
+            --accent: #B08968;
+            --accent-light: #E6D5C3;
+            --text-main: #332D29;
+            --text-light: #9A8C81;
+            --border: #E8E3DD;
+        }
+
+        body { 
+            font-family: 'Outfit', sans-serif; 
+            background-color: var(--bg-warm); 
+            color: var(--text-main);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .serif { font-family: 'Playfair Display', serif; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #E8E3DD; border-radius: 10px; }
+
+        /* App Window Simulation */
+        .app-window {
+            width: 100%;
+            max-width: 1280px;
+            height: 100%;
+            max-height: 850px;
+            background: var(--sidebar);
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+            display: flex;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        /* Calendar Grid */
+        .calendar-day { transition: all 0.2s ease-out; cursor: pointer; }
+        .calendar-day:hover:not(.empty-day) { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(176, 137, 104, 0.15); z-index: 10; border-color: var(--accent-light); }
+        .out-of-cycle { opacity: 0.35; background: #FAFAFA !important; }
+        .empty-day { pointer-events: none; opacity: 0; }
+        
+        /* Modal Transitions */
+        .modal-overlay { transition: opacity 0.3s ease; }
+        .modal-content { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        /* Focus Mode logic */
+        body.focus-mode-active .focusable:not(.focus-target) {
+            opacity: 0.2;
+            pointer-events: none;
+            filter: grayscale(100%);
+        }
+        body.focus-mode-active .focus-target {
+            position: relative;
+            z-index: 50;
+            box-shadow: 0 0 0 4px var(--accent);
+            border-radius: inherit;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-window relative">
+        
+        <aside class="w-[380px] h-full bg-white border-r border-[var(--border)] flex flex-col p-8 z-20 shrink-0 focusable" id="module-sidebar">
+            <div class="mb-10 flex justify-between items-start">
+                <div>
+                    <h1 class="serif text-3xl font-bold tracking-tight text-[var(--text-main)]">Workload<span class="text-[var(--accent)]">.</span></h1>
+                    <p class="text-xs font-bold text-[var(--text-light)] uppercase tracking-[0.2em] mt-1">Desktop Edition</p>
+                </div>
+                <button onclick="openSettings()" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-[var(--bg-warm)] transition text-[var(--text-light)] hover:text-[var(--accent)]">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                </button>
+            </div>
+
+            <div class="bg-[var(--bg-warm)] rounded-2xl p-6 mb-8 border border-[var(--border)]">
+                <div class="text-xs font-bold text-[var(--text-light)] uppercase tracking-wider mb-2">Today's Total</div>
+                <div class="flex items-end gap-2">
+                    <span id="today-hours" class="text-5xl font-extrabold text-[var(--text-main)]">0.0</span>
+                    <span class="text-lg text-[var(--accent)] font-bold mb-1">h</span>
+                </div>
+                <div class="mt-4 pt-4 border-t border-[var(--border)] text-[10px] text-[var(--text-light)] font-bold uppercase tracking-widest flex justify-between">
+                    <span>Target: <span id="sidebar-target">8.0</span>h</span>
+                    <span id="today-status" class="text-[var(--accent)] hidden">Met Target ✓</span>
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col min-h-0">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-sm font-bold text-[var(--text-main)] uppercase tracking-wider">Quick Punch</h2>
+                    <button onclick="punchNow()" class="text-[10px] font-bold text-white bg-[var(--text-main)] px-3 py-1.5 rounded-lg hover:bg-black transition">PUNCH NOW</button>
+                </div>
+                <div id="quick-punch-list" class="flex-1 overflow-y-auto space-y-3 pr-2 pb-4">
+                    </div>
+                <button onclick="addQuickPunchRow()" class="mt-2 w-full border border-dashed border-[var(--border)] text-[var(--text-light)] text-xs font-bold py-3 rounded-xl hover:bg-[var(--bg-warm)] transition">+ Add Segment</button>
+                <button onclick="saveToday()" class="mt-3 w-full bg-[var(--accent)] text-white text-xs font-black py-4 rounded-xl shadow-lg hover:bg-[#9a7658] transition uppercase tracking-widest">Save Today</button>
+            </div>
+        </aside>
+
+        <main class="flex-1 bg-[var(--bg-warm)] p-10 flex flex-col h-full focusable" id="module-calendar">
+            <header class="flex justify-between items-end mb-8">
+                <div>
+                    <h2 id="calendar-title" class="serif text-4xl font-bold text-[var(--text-main)]">May 2026</h2>
+                    <div class="flex items-center gap-3 mt-3">
+                        <button onclick="changeMonth(-1)" class="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-[var(--border)] hover:text-[var(--accent)] transition">←</button>
+                        <button onclick="changeMonth(1)" class="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-[var(--border)] hover:text-[var(--accent)] transition">→</button>
+                        <button onclick="goToToday()" class="px-3 py-1 bg-white border border-[var(--border)] text-[10px] font-bold uppercase tracking-widest rounded-full hover:text-[var(--accent)]">Today</button>
+                        <span class="ml-4 text-xs font-bold text-[var(--text-light)] uppercase tracking-widest bg-[var(--accent-light)]/30 px-3 py-1 rounded-full text-[var(--accent)]" id="cycle-indicator">Cycle: 26th - 25th</span>
+                    </div>
+                </div>
+                <div class="flex gap-4 items-center">
+                    <div class="flex items-center gap-2 text-[10px] font-bold text-[var(--text-light)] uppercase">
+                        <span class="w-3 h-3 bg-white border border-[var(--border)] rounded-sm"></span> Regular
+                    </div>
+                    <div class="flex items-center gap-2 text-[10px] font-bold text-[var(--text-light)] uppercase">
+                        <span class="w-3 h-3 bg-[#FEF9C3] border border-[#CA8A04]/30 rounded-sm"></span> OT < 2h
+                    </div>
+                    <div class="flex items-center gap-2 text-[10px] font-bold text-[var(--text-light)] uppercase">
+                        <span class="w-3 h-3 bg-[#D1FAE5] border border-[#10B981]/30 rounded-sm"></span> OT ≥ 2h
+                    </div>
+                </div>
+            </header>
+
+            <div class="grid grid-cols-7 gap-4 mb-4">
+                <div class="text-center text-[11px] font-black text-[var(--text-light)] uppercase tracking-[0.2em]">Sun</div>
+                <div class="text-center text-[11px] font-black text-[var(--text-light)] uppercase tracking-[0.2em]">Mon</div>
+                <div class="text-center text-[11px] font-black text-[var(--text-light)] uppercase tracking-[0.2em]">Tue</div>
+                <div class="text-center text-[11px] font-black text-[var(--text-light)] uppercase tracking-[0.2em]">Wed</div>
+                <div class="text-center text-[11px] font-black text-[var(--text-light)] uppercase tracking-[0.2em]">Thu</div>
+                <div class="text-center text-[11px] font-black text-[var(--text-light)] uppercase tracking-[0.2em]">Fri</div>
+                <div class="text-center text-[11px] font-black text-[var(--text-light)] uppercase tracking-[0.2em]">Sat</div>
+            </div>
+            
+            <div id="calendar-grid" class="grid grid-cols-7 auto-rows-fr gap-3 flex-1 pb-4">
+                </div>
+        </main>
+
+        <div id="modal-settings" class="fixed inset-0 bg-[var(--text-main)]/20 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none modal-overlay focusable">
+            <div class="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl scale-95 modal-content">
+                <h3 class="serif text-2xl font-bold mb-1">Preferences</h3>
+                <p class="text-xs font-bold text-[var(--text-light)] uppercase tracking-widest mb-6 border-b border-[var(--border)] pb-4">Global Configuration</p>
+                
+                <div class="space-y-5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-[var(--text-main)] uppercase tracking-wider mb-2">Target Hours / Day</label>
+                        <input type="number" id="cfg-target" step="0.5" class="w-full bg-[var(--bg-warm)] border border-[var(--border)] rounded-xl px-4 py-3 font-bold text-[var(--text-main)] outline-none focus:border-[var(--accent)]">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-[var(--text-main)] uppercase tracking-wider mb-2">Cycle Start Day</label>
+                        <div class="flex items-center gap-3">
+                            <input type="number" id="cfg-cycle" min="1" max="31" class="flex-1 bg-[var(--bg-warm)] border border-[var(--border)] rounded-xl px-4 py-3 font-bold text-[var(--text-main)] outline-none focus:border-[var(--accent)]">
+                            <span class="text-xs text-[var(--text-light)] italic w-1/2">e.g., 26 for 26th to 25th</span>
+                        </div>
+                    </div>
+                   <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="block text-[11px] font-bold text-[var(--text-main)] uppercase tracking-wider">Rest Exclusions</label>
+                            <button onclick="addExclusionRow()" class="text-[10px] text-[var(--accent)] font-bold uppercase hover:underline">+ Add</button>
+                        </div>
+                        <div id="cfg-exclusions-list" class="space-y-2 max-h-[15vh] overflow-y-auto pr-2">
+                            </div>
+                    </div>
+                </div>
+                
+                <div class="mt-8 flex gap-3">
+                    <button onclick="closeModal('settings')" class="flex-1 py-3 rounded-xl font-bold text-xs text-[var(--text-light)] hover:bg-[var(--bg-warm)] border border-[var(--border)] transition">Cancel</button>
+                    <button onclick="saveSettings()" class="flex-1 py-3 rounded-xl font-black text-xs text-white bg-[var(--text-main)] hover:bg-black transition uppercase">Save Apply</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-edit" class="fixed inset-0 bg-[var(--text-main)]/20 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none modal-overlay focusable">
+            <div class="bg-white w-full max-w-md rounded-3xl p-8 shadow-2xl scale-95 modal-content">
+                <div class="flex justify-between items-start mb-6 border-b border-[var(--border)] pb-4">
+                    <div>
+                        <h3 class="serif text-2xl font-bold mb-1">Edit Record</h3>
+                        <p id="edit-date-label" class="text-xs font-bold text-[var(--accent)] uppercase tracking-widest">May 15, 2026</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-[10px] font-bold text-[var(--text-light)] uppercase tracking-wider">Net Hours</span>
+                        <span id="edit-preview-hours" class="text-2xl font-bold text-[var(--text-main)]">0.0</span>
+                    </div>
+                </div>
+                
+                <div id="edit-punch-list" class="space-y-3 max-h-[40vh] overflow-y-auto pr-2 mb-4">
+                    </div>
+                <button onclick="addEditPunchRow()" class="w-full border border-dashed border-[var(--border)] text-[var(--text-light)] text-xs font-bold py-3 rounded-xl hover:bg-[var(--bg-warm)] transition mb-8">+ Add Segment</button>
+                
+                <div class="flex gap-3">
+                    <button onclick="clearEditDay()" class="px-4 py-3 rounded-xl font-bold text-xs text-red-500 bg-red-50 hover:bg-red-100 transition" title="Clear Day">🗑️</button>
+                    <button onclick="closeModal('edit')" class="flex-1 py-3 rounded-xl font-bold text-xs text-[var(--text-light)] border border-[var(--border)] hover:bg-[var(--bg-warm)] transition">Cancel</button>
+                    <button onclick="saveEditDay()" class="flex-[2] py-3 rounded-xl font-black text-xs text-white bg-[var(--accent)] hover:bg-[#9a7658] transition uppercase">Save Changes</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Core Data Management (LocalStorage) ---
+        const DB_KEY = 'workload_data_v2';
+        let db = {
+            config: { targetHours: 8.0, cycleStartDay: 26, exclusions: [{in: '12:00', out: '13:00'}] },
+            // ...
+        };
+
+        function loadDB() {
+            const stored = localStorage.getItem(DB_KEY);
+            if (stored) {
+                try { db = JSON.parse(stored); } catch(e) { console.error("Data corrupted"); }
+            } else {
+                // Seed some mock data for the current month if empty
+                const today = new Date();
+                const y = today.getFullYear();
+                const m = String(today.getMonth() + 1).padStart(2, '0');
+                db.records[`${y}-${m}-15`] = [{in: "08:30", out: "18:30"}];
+                db.records[`${y}-${m}-16`] = [{in: "09:00", out: "20:00"}]; // OT
+                saveDB();
+            }
+        }
+        function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+        // --- Date Logic ---
+        let currentViewDate = new Date(); // Date driving the calendar view
+        let editingDateStr = null;
+
+        function formatDate(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        // Calculate actual duration minus exclusion
+        function calcNetHours(intervalsStrArr) {
+            let totalMins = 0;
+            
+            for(let seg of intervalsStrArr) {
+                if(!seg.in || !seg.out) continue;
+                let inM = timeToMins(seg.in);
+                let outM = timeToMins(seg.out);
+                if (outM < inM) outM += 1440; // overnight
+                
+                let duration = outM - inM;
+                let overlapMins = 0;
+
+                // 遍历所有排除时段
+                const exclusions = db.config.exclusions || [];
+                for (let ex of exclusions) {
+                    if (!ex.in || !ex.out) continue;
+                    let exInM = timeToMins(ex.in);
+                    let exOutM = timeToMins(ex.out);
+                    if (exOutM < exInM) exOutM += 1440;
+                    
+                    overlapMins += Math.max(0, Math.min(outM, exOutM) - Math.max(inM, exInM));
+                }
+                
+                totalMins += (duration - overlapMins);
+            }
+            return Math.max(0, totalMins) / 60;
+        }
+
+        function timeToMins(t) {
+            if(!t) return 0;
+            let [h, m] = t.split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        // --- UI Rendering ---
+        function initApp() {
+            loadDB();
+            applyFocusMode();
+            updateSidebarToday();
+            renderCalendar();
+            document.getElementById('sidebar-target').innerText = db.config.targetHours.toFixed(1);
+        }
+
+        function updateSidebarToday() {
+            const todayStr = formatDate(new Date());
+            const records = db.records[todayStr] || [];
+            const list = document.getElementById('quick-punch-list');
+            list.innerHTML = '';
+            
+            if (records.length === 0) {
+                addQuickPunchRow();
+            } else {
+                records.forEach(r => addQuickPunchRow(r.in, r.out));
+            }
+            calcSidebarHours();
+        }
+
+        function createTimeInputs(inVal='', outVal='', onInputFn) {
+            return `
+                <input type="time" value="${inVal}" onchange="${onInputFn}" class="flex-1 bg-[var(--sidebar)] border border-[var(--border)] rounded-xl px-3 py-2 font-bold text-sm text-[var(--text-main)] outline-none focus:border-[var(--accent)]">
+                <span class="text-[var(--text-light)]">→</span>
+                <input type="time" value="${outVal}" onchange="${onInputFn}" class="flex-1 bg-[var(--sidebar)] border border-[var(--border)] rounded-xl px-3 py-2 font-bold text-sm text-[var(--text-main)] outline-none focus:border-[var(--accent)]">
+            `;
+        }
+
+        function addQuickPunchRow(inVal='', outVal='') {
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-2 group';
+            div.innerHTML = createTimeInputs(inVal, outVal, 'calcSidebarHours()') + `
+                <button onclick="this.parentElement.remove(); calcSidebarHours()" class="text-red-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition px-1">✕</button>
+            `;
+            document.getElementById('quick-punch-list').appendChild(div);
+        }
+
+        function calcSidebarHours() {
+            const rows = document.querySelectorAll('#quick-punch-list > div');
+            let intervals = [];
+            rows.forEach(r => {
+                const inputs = r.querySelectorAll('input');
+                intervals.push({in: inputs[0].value, out: inputs[1].value});
+            });
+            const hrs = calcNetHours(intervals);
+            document.getElementById('today-hours').innerText = hrs.toFixed(1);
+            
+            const status = document.getElementById('today-status');
+            if(hrs >= db.config.targetHours && db.config.targetHours > 0) {
+                status.classList.remove('hidden');
+            } else {
+                status.classList.add('hidden');
+            }
+        }
+
+        function punchNow() {
+            const inputs = document.querySelectorAll('#quick-punch-list input[type="time"]');
+            const now = new Date();
+            const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            for(let i=0; i<inputs.length; i++) {
+                if(!inputs[i].value) { inputs[i].value = timeStr; break; }
+            }
+            calcSidebarHours();
+        }
+
+        function saveToday() {
+            const todayStr = formatDate(new Date());
+            const rows = document.querySelectorAll('#quick-punch-list > div');
+            let intervals = [];
+            rows.forEach(r => {
+                const inputs = r.querySelectorAll('input');
+                if(inputs[0].value || inputs[1].value) {
+                    intervals.push({in: inputs[0].value, out: inputs[1].value});
+                }
+            });
+            
+            if(intervals.length > 0) db.records[todayStr] = intervals;
+            else delete db.records[todayStr];
+            
+            saveDB();
+            renderCalendar(); // Re-render to show changes immediately
+            
+            // Visual feedback
+            const btn = document.querySelector('button[onclick="saveToday()"]');
+            const oldText = btn.innerText;
+            btn.innerText = 'SAVED ✓';
+            btn.classList.add('bg-green-600');
+            setTimeout(() => { btn.innerText = oldText; btn.classList.remove('bg-green-600'); }, 1500);
+        }
+
+        // --- Calendar Rendering ---
+        function changeMonth(delta) {
+            currentViewDate.setMonth(currentViewDate.getMonth() + delta);
+            renderCalendar();
+        }
+        function goToToday() {
+            currentViewDate = new Date();
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const y = currentViewDate.getFullYear();
+            const m = currentViewDate.getMonth();
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            
+            document.getElementById('calendar-title').innerText = `${monthNames[m]} ${y}`;
+            
+            const startDay = db.config.cycleStartDay;
+            // Next cycle start is either next month or same depending on definition. We just show natural month and grey out days >= startDay (belonging to next cycle) or < startDay (if cycle concept dictates).
+            // Logic definition from user: standard natural month, non-cycle days greyed out. 
+            // If cycle is 26th-25th. In May, 1-25 belong to May cycle. 26-31 belong to June cycle.
+            // So if day >= startDay, it's out of current displayed month's cycle.
+            
+            const endD = startDay === 1 ? 'End' : (startDay - 1) + 'th';
+            document.getElementById('cycle-indicator').innerText = `Cycle: ${startDay}th - ${endD}`;
+
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(y, m, 1).getDay(); // 0 (Sun) to 6 (Sat)
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+            // Padding start
+            for(let i=0; i<firstDay; i++) {
+                grid.innerHTML += `<div class="calendar-day empty-day"></div>`;
+            }
+
+            // Days
+            for(let d=1; d<=daysInMonth; d++) {
+                const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                const records = db.records[dateStr];
+                
+                // Determine if out of current cycle
+                // If startDay is 1, natural month is the cycle, nothing is out.
+                // If startDay > 1, days >= startDay belong to NEXT cycle.
+                let isOutOfCycle = false;
+                if (startDay > 1) {
+                    if (d >= startDay) isOutOfCycle = true;
+                }
+
+                let classes = "bg-white border border-[var(--border)] rounded-2xl p-3 flex flex-col justify-between calendar-day relative";
+                let innerHTML = `<span class="text-[10px] font-black text-[var(--text-light)] opacity-60">${d}</span>`;
+
+                if (isOutOfCycle) classes += " out-of-cycle";
+
+                if (records && records.length > 0) {
+                    const hrs = calcNetHours(records);
+                    const target = db.config.targetHours;
+                    let bgCol = "bg-white";
+                    let tCol = "text-[var(--text-main)]";
+                    let prefix = "";
+                    
+                    if(target > 0) {
+                        if (hrs >= target + 2) { bgCol = "bg-[#D1FAE5] border-[#10B981]/40"; tCol = "text-[#065F46]"; prefix="+"; }
+                        else if (hrs > target) { bgCol = "bg-[#FEF9C3] border-[#CA8A04]/40"; tCol = "text-[#854D0E]"; prefix="+"; }
+                    }
+
+                    classes = classes.replace('bg-white', bgCol);
+                    
+                    innerHTML += `
+                        <div class="flex justify-between items-end">
+                            <span class="text-xl font-bold ${tCol}">${prefix}${hrs > target ? (hrs-target).toFixed(1) : hrs.toFixed(1)}<span class="text-xs">h</span></span>
+                        </div>`;
+                } else {
+                    innerHTML += `<div class="flex justify-between items-end"><span class="text-xl font-bold text-[var(--text-light)] opacity-30">-</span></div>`;
+                }
+
+                // Highlight today
+                const isToday = dateStr === formatDate(new Date());
+                if (isToday) classes += " ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-warm)]";
+
+                grid.innerHTML += `<div onclick="openEditModal('${dateStr}')" class="${classes}">${innerHTML}</div>`;
+            }
+        }
+
+        // --- Modals ---
+        function openSettings() {
+            document.getElementById('cfg-target').value = db.config.targetHours;
+            document.getElementById('cfg-cycle').value = db.config.cycleStartDay;
+            
+            const list = document.getElementById('cfg-exclusions-list');
+            list.innerHTML = '';
+            const exclusions = db.config.exclusions || [];
+            if(exclusions.length === 0) {
+                addExclusionRow();
+            } else {
+                exclusions.forEach(ex => addExclusionRow(ex.in, ex.out));
+            }
+            
+            const m = document.getElementById('modal-settings');
+            m.classList.remove('opacity-0', 'pointer-events-none');
+            m.querySelector('.modal-content').classList.replace('scale-95', 'scale-100');
+        }
+
+        function addExclusionRow(inVal='', outVal='') {
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-2 group exclusion-row';
+            div.innerHTML = `
+                <input type="time" value="${inVal}" class="flex-1 bg-[var(--bg-warm)] border border-[var(--border)] rounded-xl px-3 py-2 font-bold text-sm outline-none focus:border-[var(--accent)]">
+                <span class="text-[var(--text-light)]">→</span>
+                <input type="time" value="${outVal}" class="flex-1 bg-[var(--bg-warm)] border border-[var(--border)] rounded-xl px-3 py-2 font-bold text-sm outline-none focus:border-[var(--accent)]">
+                <button onclick="this.parentElement.remove()" class="text-red-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition px-1">✕</button>
+            `;
+            document.getElementById('cfg-exclusions-list').appendChild(div);
+        }
+
+        function saveSettings() {
+            db.config.targetHours = parseFloat(document.getElementById('cfg-target').value) || 0;
+            db.config.cycleStartDay = parseInt(document.getElementById('cfg-cycle').value) || 1;
+            
+            const rows = document.querySelectorAll('#cfg-exclusions-list .exclusion-row');
+            db.config.exclusions = [];
+            rows.forEach(r => {
+                const inputs = r.querySelectorAll('input');
+                if(inputs[0].value && inputs[1].value) {
+                    db.config.exclusions.push({in: inputs[0].value, out: inputs[1].value});
+                }
+            });
+            
+            saveDB();
+            renderCalendar();
+            updateSidebarToday();
+            document.getElementById('sidebar-target').innerText = db.config.targetHours.toFixed(1);
+            closeModal('settings');
+        }
+
+        function openEditModal(dateStr) {
+            editingDateStr = dateStr;
+            const dObj = new Date(dateStr);
+            const formatted = dObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+            document.getElementById('edit-date-label').innerText = formatted;
+            
+            const records = db.records[dateStr] || [];
+            const list = document.getElementById('edit-punch-list');
+            list.innerHTML = '';
+            
+            if (records.length === 0) addEditPunchRow();
+            else records.forEach(r => addEditPunchRow(r.in, r.out));
+            
+            calcEditHours();
+
+            const m = document.getElementById('modal-edit');
+            m.classList.remove('opacity-0', 'pointer-events-none');
+            m.querySelector('.modal-content').classList.replace('scale-95', 'scale-100');
+        }
+
+        function addEditPunchRow(inVal='', outVal='') {
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-2 group bg-[var(--bg-warm)] p-2 rounded-xl';
+            div.innerHTML = createTimeInputs(inVal, outVal, 'calcEditHours()') + `
+                <button onclick="this.parentElement.remove(); calcEditHours()" class="text-red-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition px-2">✕</button>
+            `;
+            document.getElementById('edit-punch-list').appendChild(div);
+        }
+
+        function calcEditHours() {
+            const rows = document.querySelectorAll('#edit-punch-list > div');
+            let intervals = [];
+            rows.forEach(r => {
+                const inputs = r.querySelectorAll('input');
+                intervals.push({in: inputs[0].value, out: inputs[1].value});
+            });
+            document.getElementById('edit-preview-hours').innerText = calcNetHours(intervals).toFixed(1);
+        }
+
+        function saveEditDay() {
+            const rows = document.querySelectorAll('#edit-punch-list > div');
+            let intervals = [];
+            rows.forEach(r => {
+                const inputs = r.querySelectorAll('input');
+                if(inputs[0].value || inputs[1].value) intervals.push({in: inputs[0].value, out: inputs[1].value});
+            });
+            
+            if(intervals.length > 0) db.records[editingDateStr] = intervals;
+            else delete db.records[editingDateStr];
+            
+            saveDB();
+            renderCalendar();
+            
+            if(editingDateStr === formatDate(new Date())) updateSidebarToday();
+            
+            closeModal('edit');
+        }
+
+        function clearEditDay() {
+            delete db.records[editingDateStr];
+            saveDB();
+            renderCalendar();
+            if(editingDateStr === formatDate(new Date())) updateSidebarToday();
+            closeModal('edit');
+        }
+
+        function closeModal(id) {
+            const m = document.getElementById('modal-' + id);
+            m.classList.add('opacity-0', 'pointer-events-none');
+            m.querySelector('.modal-content').classList.replace('scale-100', 'scale-95');
+        }
+
+        // --- Sandbox Focus Logic for PRD Iframe Embedding ---
+        function applyFocusMode() {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('sandbox') === 'true') {
+                document.body.classList.add('focus-mode-active');
+                const focusTarget = urlParams.get('focus');
+                if (focusTarget) {
+                    const el = document.getElementById('module-' + focusTarget) || document.getElementById('modal-' + focusTarget);
+                    if (el) {
+                        el.classList.add('focus-target');
+                        if(el.id.startsWith('modal-')) {
+                            // If focusing a modal, auto-open it for preview
+                            el.classList.remove('opacity-0', 'pointer-events-none');
+                            el.querySelector('.modal-content').classList.replace('scale-95', 'scale-100');
+                        }
+                    }
+                }
+            }
+        }
+
+        // Boot
+        initApp();
+    </script>
+</body>
+</html>
