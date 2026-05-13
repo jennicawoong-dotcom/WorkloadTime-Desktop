@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Workload Time v2.0 - Desktop App</title>
+    <title>Workload Time v1.6 - Desktop App</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Playfair+Display:ital,wght@0,700;1,700&display=swap');
@@ -50,7 +50,7 @@
         }
 
         /* Calendar Grid */
-        .calendar-day { transition: all 0.2s ease-out; cursor: pointer; }
+        .calendar-day { transition: all 0.2s ease-out; cursor: pointer; position: relative; overflow: hidden; }
         .calendar-day:hover:not(.empty-day) { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(176, 137, 104, 0.15); z-index: 10; border-color: var(--accent-light); }
         .out-of-cycle { opacity: 0.35; background: #FAFAFA !important; }
         .empty-day { pointer-events: none; opacity: 0; }
@@ -60,17 +60,32 @@
         .modal-content { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 
         /* Focus Mode logic */
+        body.focus-mode-active {
+            background: transparent !important;
+            padding: 0 !important; margin: 0 !important;
+        }
+        /* 取消外层容器的限制，让内容自由撑开 */
+        body.focus-mode-active .app-window {
+            box-shadow: none !important; border: none !important;
+            width: 100vw !important; height: 100vh !important;
+            max-width: none !important; max-height: none !important;
+        }
+        /* 暴力隐藏所有未被聚焦的模块（完美解决重叠和幽灵文字问题） */
         body.focus-mode-active .focusable:not(.focus-target) {
-            opacity: 0.2;
-            pointer-events: none;
-            filter: grayscale(100%);
+            display: none !important;
         }
+        /* 被聚焦的模块，强制满屏展示 */
         body.focus-mode-active .focus-target {
-            position: relative;
-            z-index: 50;
-            box-shadow: 0 0 0 4px var(--accent);
-            border-radius: inherit;
+            display: flex !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            margin: 0 !important;
+            opacity: 1 !important;
+            border-radius: 0 !important;
         }
+
+        /* New v1.6 Styles */
+        .mood-btn.active { opacity: 1 !important; filter: grayscale(0) !important; transform: scale(1.2); }
     </style>
 </head>
 <body>
@@ -106,8 +121,20 @@
                     <button onclick="punchNow()" class="text-[10px] font-bold text-white bg-[var(--text-main)] px-3 py-1.5 rounded-lg hover:bg-black transition">PUNCH NOW</button>
                 </div>
                 <div id="quick-punch-list" class="flex-1 overflow-y-auto space-y-3 pr-2 pb-4">
-                    </div>
+                </div>
                 <button onclick="addQuickPunchRow()" class="mt-2 w-full border border-dashed border-[var(--border)] text-[var(--text-light)] text-xs font-bold py-3 rounded-xl hover:bg-[var(--bg-warm)] transition">+ Add Segment</button>
+                
+                <div class="mt-4 mb-2 pt-4 border-t border-[var(--border)]">
+                    <div class="text-[10px] text-[var(--text-light)] font-bold uppercase tracking-widest mb-2 text-center">Mood / Satisfaction</div>
+                    <div class="flex justify-between px-2">
+                        <button onclick="setMood(5)" class="mood-btn opacity-40 hover:opacity-100 text-2xl transition-all grayscale hover:grayscale-0" id="mood-5" title="Excellent">🤩</button>
+                        <button onclick="setMood(4)" class="mood-btn opacity-40 hover:opacity-100 text-2xl transition-all grayscale hover:grayscale-0" id="mood-4" title="Good">😊</button>
+                        <button onclick="setMood(3)" class="mood-btn opacity-40 hover:opacity-100 text-2xl transition-all grayscale hover:grayscale-0" id="mood-3" title="Normal">😐</button>
+                        <button onclick="setMood(2)" class="mood-btn opacity-40 hover:opacity-100 text-2xl transition-all grayscale hover:grayscale-0" id="mood-2" title="Tired">😔</button>
+                        <button onclick="setMood(1)" class="mood-btn opacity-40 hover:opacity-100 text-2xl transition-all grayscale hover:grayscale-0" id="mood-1" title="Awful">😫</button>
+                    </div>
+                </div>
+
                 <button onclick="saveToday()" class="mt-3 w-full bg-[var(--accent)] text-white text-xs font-black py-4 rounded-xl shadow-lg hover:bg-[#9a7658] transition uppercase tracking-widest">Save Today</button>
             </div>
         </aside>
@@ -115,7 +142,12 @@
         <main class="flex-1 bg-[var(--bg-warm)] p-10 flex flex-col h-full focusable" id="module-calendar">
             <header class="flex justify-between items-end mb-8">
                 <div>
-                    <h2 id="calendar-title" class="serif text-4xl font-bold text-[var(--text-main)]">May 2026</h2>
+                    <div class="flex items-center gap-3">
+                        <h2 id="calendar-title" class="serif text-4xl font-bold text-[var(--text-main)]">May 2026</h2>
+                        <span id="monthly-ot-badge" class="px-3 py-1 text-[11px] font-bold uppercase tracking-widest rounded-full transition-colors duration-300 ml-2">
+                            OT: <span id="monthly-ot-val">0.0</span>h
+                        </span>
+                    </div>
                     <div class="flex items-center gap-3 mt-3">
                         <button onclick="changeMonth(-1)" class="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-[var(--border)] hover:text-[var(--accent)] transition">←</button>
                         <button onclick="changeMonth(1)" class="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-[var(--border)] hover:text-[var(--accent)] transition">→</button>
@@ -147,7 +179,7 @@
             </div>
             
             <div id="calendar-grid" class="grid grid-cols-7 auto-rows-fr gap-3 flex-1 pb-4">
-                </div>
+            </div>
         </main>
 
         <div id="modal-settings" class="fixed inset-0 bg-[var(--text-main)]/20 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none modal-overlay focusable">
@@ -172,8 +204,7 @@
                             <label class="block text-[11px] font-bold text-[var(--text-main)] uppercase tracking-wider">Rest Exclusions</label>
                             <button onclick="addExclusionRow()" class="text-[10px] text-[var(--accent)] font-bold uppercase hover:underline">+ Add</button>
                         </div>
-                        <div id="cfg-exclusions-list" class="space-y-2 max-h-[15vh] overflow-y-auto pr-2">
-                            </div>
+                        <div id="cfg-exclusions-list" class="space-y-2 max-h-[15vh] overflow-y-auto pr-2"></div>
                     </div>
                 </div>
                 
@@ -197,8 +228,7 @@
                     </div>
                 </div>
                 
-                <div id="edit-punch-list" class="space-y-3 max-h-[40vh] overflow-y-auto pr-2 mb-4">
-                    </div>
+                <div id="edit-punch-list" class="space-y-3 max-h-[40vh] overflow-y-auto pr-2 mb-4"></div>
                 <button onclick="addEditPunchRow()" class="w-full border border-dashed border-[var(--border)] text-[var(--text-light)] text-xs font-bold py-3 rounded-xl hover:bg-[var(--bg-warm)] transition mb-8">+ Add Segment</button>
                 
                 <div class="flex gap-3">
@@ -212,61 +242,67 @@
     </div>
 
     <script>
-        // --- Core Data Management (LocalStorage) ---
         const DB_KEY = 'workload_data_v2';
         let db = {
             config: { targetHours: 8.0, cycleStartDay: 26, exclusions: [{in: '12:00', out: '13:00'}] },
-            // ...
+            records: {}
         };
+
+        // 新增：Mood 状态管理
+        let selectedMood = null;
+        const MOOD_EMOJIS = { 5: '🤩', 4: '😊', 3: '😐', 2: '😔', 1: '😫' };
+
+        function setMood(val) {
+            selectedMood = selectedMood === val ? null : val;
+            document.querySelectorAll('.mood-btn').forEach(btn => btn.classList.remove('active'));
+            if(selectedMood) document.getElementById('mood-' + val).classList.add('active');
+        }
 
         function loadDB() {
             const stored = localStorage.getItem(DB_KEY);
             if (stored) {
-                try { db = JSON.parse(stored); } catch(e) { console.error("Data corrupted"); }
+                try { 
+                    db = JSON.parse(stored); 
+                    // V1.5 到 V1,6 数据结构迁移：将单纯的数组转为对象格式 { intervals: [], mood: null }
+                    for(let date in db.records) {
+                        if(Array.isArray(db.records[date])) {
+                            db.records[date] = { intervals: db.records[date], mood: null };
+                        }
+                    }
+                } catch(e) { console.error("Data corrupted"); }
             } else {
-                // Seed some mock data for the current month if empty
                 const today = new Date();
                 const y = today.getFullYear();
                 const m = String(today.getMonth() + 1).padStart(2, '0');
-                db.records[`${y}-${m}-15`] = [{in: "08:30", out: "18:30"}];
-                db.records[`${y}-${m}-16`] = [{in: "09:00", out: "20:00"}]; // OT
+                db.records[`${y}-${m}-15`] = { intervals: [{in: "08:30", out: "18:30"}], mood: 4 };
+                db.records[`${y}-${m}-16`] = { intervals: [{in: "09:00", out: "20:00"}], mood: 2 };
                 saveDB();
             }
         }
         function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
 
-        // --- Date Logic ---
-        let currentViewDate = new Date(); // Date driving the calendar view
+        let currentViewDate = new Date();
         let editingDateStr = null;
 
         function formatDate(d) {
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         }
 
-        // Calculate actual duration minus exclusion
         function calcNetHours(intervalsStrArr) {
             let totalMins = 0;
-            
             for(let seg of intervalsStrArr) {
                 if(!seg.in || !seg.out) continue;
-                let inM = timeToMins(seg.in);
-                let outM = timeToMins(seg.out);
-                if (outM < inM) outM += 1440; // overnight
-                
+                let inM = timeToMins(seg.in), outM = timeToMins(seg.out);
+                if (outM < inM) outM += 1440; 
                 let duration = outM - inM;
                 let overlapMins = 0;
-
-                // 遍历所有排除时段
                 const exclusions = db.config.exclusions || [];
                 for (let ex of exclusions) {
                     if (!ex.in || !ex.out) continue;
-                    let exInM = timeToMins(ex.in);
-                    let exOutM = timeToMins(ex.out);
+                    let exInM = timeToMins(ex.in), exOutM = timeToMins(ex.out);
                     if (exOutM < exInM) exOutM += 1440;
-                    
                     overlapMins += Math.max(0, Math.min(outM, exOutM) - Math.max(inM, exInM));
                 }
-                
                 totalMins += (duration - overlapMins);
             }
             return Math.max(0, totalMins) / 60;
@@ -278,7 +314,6 @@
             return h * 60 + m;
         }
 
-        // --- UI Rendering ---
         function initApp() {
             loadDB();
             applyFocusMode();
@@ -289,7 +324,9 @@
 
         function updateSidebarToday() {
             const todayStr = formatDate(new Date());
-            const records = db.records[todayStr] || [];
+            const dayData = db.records[todayStr];
+            const records = dayData ? dayData.intervals : [];
+            
             const list = document.getElementById('quick-punch-list');
             list.innerHTML = '';
             
@@ -298,6 +335,9 @@
             } else {
                 records.forEach(r => addQuickPunchRow(r.in, r.out));
             }
+
+            // 还原今天的心情选择
+            setMood(dayData ? dayData.mood : null);
             calcSidebarHours();
         }
 
@@ -357,13 +397,13 @@
                 }
             });
             
-            if(intervals.length > 0) db.records[todayStr] = intervals;
+            // v1.6: 保存带表情的数据结构
+            if(intervals.length > 0) db.records[todayStr] = { intervals: intervals, mood: selectedMood };
             else delete db.records[todayStr];
             
             saveDB();
-            renderCalendar(); // Re-render to show changes immediately
+            renderCalendar(); 
             
-            // Visual feedback
             const btn = document.querySelector('button[onclick="saveToday()"]');
             const oldText = btn.innerText;
             btn.innerText = 'SAVED ✓';
@@ -371,15 +411,8 @@
             setTimeout(() => { btn.innerText = oldText; btn.classList.remove('bg-green-600'); }, 1500);
         }
 
-        // --- Calendar Rendering ---
-        function changeMonth(delta) {
-            currentViewDate.setMonth(currentViewDate.getMonth() + delta);
-            renderCalendar();
-        }
-        function goToToday() {
-            currentViewDate = new Date();
-            renderCalendar();
-        }
+        function changeMonth(delta) { currentViewDate.setMonth(currentViewDate.getMonth() + delta); renderCalendar(); }
+        function goToToday() { currentViewDate = new Date(); renderCalendar(); }
 
         function renderCalendar() {
             const y = currentViewDate.getFullYear();
@@ -389,40 +422,37 @@
             document.getElementById('calendar-title').innerText = `${monthNames[m]} ${y}`;
             
             const startDay = db.config.cycleStartDay;
-            // Next cycle start is either next month or same depending on definition. We just show natural month and grey out days >= startDay (belonging to next cycle) or < startDay (if cycle concept dictates).
-            // Logic definition from user: standard natural month, non-cycle days greyed out. 
-            // If cycle is 26th-25th. In May, 1-25 belong to May cycle. 26-31 belong to June cycle.
-            // So if day >= startDay, it's out of current displayed month's cycle.
-            
             const endD = startDay === 1 ? 'End' : (startDay - 1) + 'th';
             document.getElementById('cycle-indicator').innerText = `Cycle: ${startDay}th - ${endD}`;
 
             const grid = document.getElementById('calendar-grid');
             grid.innerHTML = '';
 
-            const firstDay = new Date(y, m, 1).getDay(); // 0 (Sun) to 6 (Sat)
+            const firstDay = new Date(y, m, 1).getDay(); 
             const daysInMonth = new Date(y, m + 1, 0).getDate();
 
-            // Padding start
-            for(let i=0; i<firstDay; i++) {
-                grid.innerHTML += `<div class="calendar-day empty-day"></div>`;
-            }
+            let monthlyOTSum = 0; // v1.6 月度加班累计
 
-            // Days
+            for(let i=0; i<firstDay; i++) { grid.innerHTML += `<div class="calendar-day empty-day"></div>`; }
+
             for(let d=1; d<=daysInMonth; d++) {
                 const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-                const records = db.records[dateStr];
                 
-                // Determine if out of current cycle
-                // If startDay is 1, natural month is the cycle, nothing is out.
-                // If startDay > 1, days >= startDay belong to NEXT cycle.
+                // v1.6 获取数据兼容老版本格式
+                const dayDataRaw = db.records[dateStr];
+                const records = dayDataRaw ? (dayDataRaw.intervals || dayDataRaw) : null;
+                const currentMood = dayDataRaw ? dayDataRaw.mood : null;
+
                 let isOutOfCycle = false;
-                if (startDay > 1) {
-                    if (d >= startDay) isOutOfCycle = true;
-                }
+                if (startDay > 1) { if (d >= startDay) isOutOfCycle = true; }
 
                 let classes = "bg-white border border-[var(--border)] rounded-2xl p-3 flex flex-col justify-between calendar-day relative";
-                let innerHTML = `<span class="text-[10px] font-black text-[var(--text-light)] opacity-60">${d}</span>`;
+                let innerHTML = `<span class="text-[10px] font-black text-[var(--text-light)] opacity-60 z-10">${d}</span>`;
+
+                // v1.6 注入水印表情层
+                if (currentMood && MOOD_EMOJIS[currentMood]) {
+                    innerHTML += `<div class="absolute inset-0 flex items-center justify-center text-5xl opacity-[0.15] pointer-events-none z-0">${MOOD_EMOJIS[currentMood]}</div>`;
+                }
 
                 if (isOutOfCycle) classes += " out-of-cycle";
 
@@ -433,42 +463,56 @@
                     let tCol = "text-[var(--text-main)]";
                     let prefix = "";
                     
+                    // 原有 V1.5 的变色逻辑
                     if(target > 0) {
                         if (hrs >= target + 2) { bgCol = "bg-[#D1FAE5] border-[#10B981]/40"; tCol = "text-[#065F46]"; prefix="+"; }
                         else if (hrs > target) { bgCol = "bg-[#FEF9C3] border-[#CA8A04]/40"; tCol = "text-[#854D0E]"; prefix="+"; }
                     }
 
+                    // v1.6 加班累计逻辑（非 out-of-cycle 的日子才计算的话可以加判断，这里根据需求按月自然日累加）
+                    const dObj = new Date(y, m, d);
+                    const isWeekend = dObj.getDay() === 0 || dObj.getDay() === 6;
+                    let otForDay = 0;
+                    if (isWeekend) { otForDay = hrs; } 
+                    else { otForDay = hrs - target; }
+                    
+                    if (otForDay > 0) monthlyOTSum += otForDay;
+
                     classes = classes.replace('bg-white', bgCol);
                     
                     innerHTML += `
-                        <div class="flex justify-between items-end">
+                        <div class="flex justify-between items-end z-10">
                             <span class="text-xl font-bold ${tCol}">${prefix}${hrs > target ? (hrs-target).toFixed(1) : hrs.toFixed(1)}<span class="text-xs">h</span></span>
                         </div>`;
                 } else {
-                    innerHTML += `<div class="flex justify-between items-end"><span class="text-xl font-bold text-[var(--text-light)] opacity-30">-</span></div>`;
+                    innerHTML += `<div class="flex justify-between items-end z-10"><span class="text-xl font-bold text-[var(--text-light)] opacity-30">-</span></div>`;
                 }
 
-                // Highlight today
                 const isToday = dateStr === formatDate(new Date());
                 if (isToday) classes += " ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-warm)]";
 
                 grid.innerHTML += `<div onclick="openEditModal('${dateStr}')" class="${classes}">${innerHTML}</div>`;
             }
+
+            // v1.6 更新月度加班 Badge
+            const otBadge = document.getElementById('monthly-ot-badge');
+            document.getElementById('monthly-ot-val').innerText = monthlyOTSum.toFixed(1);
+            if(monthlyOTSum >= 35) {
+                otBadge.className = "px-3 py-1 text-[11px] font-bold uppercase tracking-widest rounded-full transition-colors duration-300 ml-2 bg-[#D1FAE5] text-[#065F46] border border-[#10B981]/30";
+            } else {
+                otBadge.className = "px-3 py-1 text-[11px] font-bold uppercase tracking-widest rounded-full transition-colors duration-300 ml-2 bg-[#FEF9C3] text-[#854D0E] border border-[#CA8A04]/30";
+            }
         }
 
-        // --- Modals ---
+        // --- Modals (Settings & Edit 完全保留) ---
         function openSettings() {
             document.getElementById('cfg-target').value = db.config.targetHours;
             document.getElementById('cfg-cycle').value = db.config.cycleStartDay;
-            
             const list = document.getElementById('cfg-exclusions-list');
             list.innerHTML = '';
             const exclusions = db.config.exclusions || [];
-            if(exclusions.length === 0) {
-                addExclusionRow();
-            } else {
-                exclusions.forEach(ex => addExclusionRow(ex.in, ex.out));
-            }
+            if(exclusions.length === 0) { addExclusionRow(); } 
+            else { exclusions.forEach(ex => addExclusionRow(ex.in, ex.out)); }
             
             const m = document.getElementById('modal-settings');
             m.classList.remove('opacity-0', 'pointer-events-none');
@@ -490,19 +534,13 @@
         function saveSettings() {
             db.config.targetHours = parseFloat(document.getElementById('cfg-target').value) || 0;
             db.config.cycleStartDay = parseInt(document.getElementById('cfg-cycle').value) || 1;
-            
             const rows = document.querySelectorAll('#cfg-exclusions-list .exclusion-row');
             db.config.exclusions = [];
             rows.forEach(r => {
                 const inputs = r.querySelectorAll('input');
-                if(inputs[0].value && inputs[1].value) {
-                    db.config.exclusions.push({in: inputs[0].value, out: inputs[1].value});
-                }
+                if(inputs[0].value && inputs[1].value) { db.config.exclusions.push({in: inputs[0].value, out: inputs[1].value}); }
             });
-            
-            saveDB();
-            renderCalendar();
-            updateSidebarToday();
+            saveDB(); renderCalendar(); updateSidebarToday();
             document.getElementById('sidebar-target').innerText = db.config.targetHours.toFixed(1);
             closeModal('settings');
         }
@@ -513,13 +551,13 @@
             const formatted = dObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
             document.getElementById('edit-date-label').innerText = formatted;
             
-            const records = db.records[dateStr] || [];
+            const dayData = db.records[dateStr];
+            const records = dayData ? (dayData.intervals || dayData) : [];
             const list = document.getElementById('edit-punch-list');
             list.innerHTML = '';
             
             if (records.length === 0) addEditPunchRow();
             else records.forEach(r => addEditPunchRow(r.in, r.out));
-            
             calcEditHours();
 
             const m = document.getElementById('modal-edit');
@@ -554,21 +592,19 @@
                 if(inputs[0].value || inputs[1].value) intervals.push({in: inputs[0].value, out: inputs[1].value});
             });
             
-            if(intervals.length > 0) db.records[editingDateStr] = intervals;
+            // 1.6: 保留编辑日原有的 mood，不被覆盖
+            let existingMood = db.records[editingDateStr] ? db.records[editingDateStr].mood : null;
+
+            if(intervals.length > 0) db.records[editingDateStr] = { intervals: intervals, mood: existingMood };
             else delete db.records[editingDateStr];
             
-            saveDB();
-            renderCalendar();
-            
+            saveDB(); renderCalendar();
             if(editingDateStr === formatDate(new Date())) updateSidebarToday();
-            
             closeModal('edit');
         }
 
         function clearEditDay() {
-            delete db.records[editingDateStr];
-            saveDB();
-            renderCalendar();
+            delete db.records[editingDateStr]; saveDB(); renderCalendar();
             if(editingDateStr === formatDate(new Date())) updateSidebarToday();
             closeModal('edit');
         }
@@ -579,18 +615,18 @@
             m.querySelector('.modal-content').classList.replace('scale-100', 'scale-95');
         }
 
-        // --- Sandbox Focus Logic for PRD Iframe Embedding ---
         function applyFocusMode() {
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('sandbox') === 'true') {
                 document.body.classList.add('focus-mode-active');
                 const focusTarget = urlParams.get('focus');
                 if (focusTarget) {
+                    // 找到目标模块并打上 focus-target 标记
                     const el = document.getElementById('module-' + focusTarget) || document.getElementById('modal-' + focusTarget);
                     if (el) {
                         el.classList.add('focus-target');
+                        // 如果聚焦的是弹窗，确保它完全不透明且可交互
                         if(el.id.startsWith('modal-')) {
-                            // If focusing a modal, auto-open it for preview
                             el.classList.remove('opacity-0', 'pointer-events-none');
                             el.querySelector('.modal-content').classList.replace('scale-95', 'scale-100');
                         }
@@ -599,7 +635,6 @@
             }
         }
 
-        // Boot
         initApp();
     </script>
 </body>
