@@ -70,7 +70,7 @@
             width: 100vw !important; height: 100vh !important;
             max-width: none !important; max-height: none !important;
         }
-        /* 暴力隐藏所有未被聚焦的模块（完美解决重叠和幽灵文字问题） */
+        /* 暴力隐藏所有未被聚焦的模块（解决重叠和幽灵文字问题） */
         body.focus-mode-active .focusable:not(.focus-target) {
             display: none !important;
         }
@@ -263,7 +263,7 @@
             if (stored) {
                 try { 
                     db = JSON.parse(stored); 
-                    // V1.5 到 V1,6 数据结构迁移：将单纯的数组转为对象格式 { intervals: [], mood: null }
+                    // 将单纯的数组转为对象格式 { intervals: [], mood: null }
                     for(let date in db.records) {
                         if(Array.isArray(db.records[date])) {
                             db.records[date] = { intervals: db.records[date], mood: null };
@@ -319,7 +319,7 @@
             applyFocusMode();
             updateSidebarToday();
             renderCalendar();
-            document.getElementById('sidebar-target').innerText = db.config.targetHours.toFixed(1);
+            document.getElementById('sidebar-target').innerText = db.config.targetHours.toFixed(2);
         }
 
         function updateSidebarToday() {
@@ -366,7 +366,7 @@
                 intervals.push({in: inputs[0].value, out: inputs[1].value});
             });
             const hrs = calcNetHours(intervals);
-            document.getElementById('today-hours').innerText = hrs.toFixed(1);
+            document.getElementById('today-hours').innerText = hrs.toFixed(2);
             
             const status = document.getElementById('today-status');
             if(hrs >= db.config.targetHours && db.config.targetHours > 0) {
@@ -482,7 +482,7 @@
                     
                     innerHTML += `
                         <div class="flex justify-between items-end z-10">
-                            <span class="text-xl font-bold ${tCol}">${prefix}${hrs > target ? (hrs-target).toFixed(1) : hrs.toFixed(1)}<span class="text-xs">h</span></span>
+                            <span class="text-xl font-bold ${tCol}">${prefix}${hrs > target ? (hrs-target).toFixed(2) : hrs.toFixed(2)}<span class="text-xs">h</span></span>
                         </div>`;
                 } else {
                     innerHTML += `<div class="flex justify-between items-end z-10"><span class="text-xl font-bold text-[var(--text-light)] opacity-30">-</span></div>`;
@@ -496,7 +496,7 @@
 
             // v1.6 更新月度加班 Badge
             const otBadge = document.getElementById('monthly-ot-badge');
-            document.getElementById('monthly-ot-val').innerText = monthlyOTSum.toFixed(1);
+            document.getElementById('monthly-ot-val').innerText = monthlyOTSum.toFixed(2);
             if(monthlyOTSum >= 35) {
                 otBadge.className = "px-3 py-1 text-[11px] font-bold uppercase tracking-widest rounded-full transition-colors duration-300 ml-2 bg-[#D1FAE5] text-[#065F46] border border-[#10B981]/30";
             } else {
@@ -541,7 +541,7 @@
                 if(inputs[0].value && inputs[1].value) { db.config.exclusions.push({in: inputs[0].value, out: inputs[1].value}); }
             });
             saveDB(); renderCalendar(); updateSidebarToday();
-            document.getElementById('sidebar-target').innerText = db.config.targetHours.toFixed(1);
+            document.getElementById('sidebar-target').innerText = db.config.targetHours.toFixed(2);
             closeModal('settings');
         }
 
@@ -581,7 +581,7 @@
                 const inputs = r.querySelectorAll('input');
                 intervals.push({in: inputs[0].value, out: inputs[1].value});
             });
-            document.getElementById('edit-preview-hours').innerText = calcNetHours(intervals).toFixed(1);
+            document.getElementById('edit-preview-hours').innerText = calcNetHours(intervals).toFixed(2);
         }
 
         function saveEditDay() {
